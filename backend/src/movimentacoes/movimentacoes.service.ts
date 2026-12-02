@@ -26,17 +26,18 @@ export class MovimentacoesService {
     }
 
     // $transaction: as duas operações são gravadas juntas, ou nenhuma é gravada
-    const [movimentacao] = await this.prisma.$transaction([
-      this.prisma.movimentacao.create({
-        data: dados,
-        include: { produto: { include: { categoria: true } } },
-      }),
+    // (o estoque é atualizado primeiro para a resposta já trazer o produto atualizado)
+    const [, movimentacao] = await this.prisma.$transaction([
       this.prisma.produto.update({
         where: { id: dados.produtoId },
         data: {
           quantidade:
             dados.tipo === 'ENTRADA' ? { increment: dados.quantidade } : { decrement: dados.quantidade },
         },
+      }),
+      this.prisma.movimentacao.create({
+        data: dados,
+        include: { produto: { include: { categoria: true } } },
       }),
     ]);
     return movimentacao;
